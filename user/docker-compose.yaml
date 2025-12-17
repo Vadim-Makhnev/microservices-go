@@ -1,0 +1,54 @@
+services:
+  server:
+    container_name: server
+    environment:
+      - USER_DB_DSN=postgres://postgres:pa55word@db:5432/users
+    build:
+      context: .
+    ports:
+      - 4000:4000
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - app-network
+
+  migrations:
+    image: migrate/migrate
+    container_name: migrations
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations
+    command: [ "-path", "/migrations", "-database", "postgres://postgres:pa55word@db:5432/users?sslmode=disable", "up" ]
+    networks:
+      - app-network
+
+  db:
+    image: postgres:15
+    container_name: postgre
+    environment:
+      - POSTGRES_PASSWORD=pa55word
+      - POSTGRES_USER=postgres
+      - POSTGRES_DB=users
+    ports:
+      - 5439:5432
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d users" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
+
+networks:
+  app-network:
+    driver: bridge
