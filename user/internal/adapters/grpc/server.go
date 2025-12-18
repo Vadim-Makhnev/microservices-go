@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 
+	"github.com/Vadim-Makhnev/microservices-go/config"
 	"github.com/Vadim-Makhnev/microservices-go/internal/ports"
 	userpb "github.com/Vadim-Makhnev/microservices-proto/golang/user"
 	"google.golang.org/grpc"
@@ -13,19 +14,19 @@ import (
 
 type Adapter struct {
 	api    ports.APIPort
-	port   int
+	config config.Config
 	server *grpc.Server
 	userpb.UnimplementedUserServiceServer
 }
 
-func NewAdapter(api ports.APIPort, port int) *Adapter {
-	return &Adapter{api: api, port: port}
+func NewAdapter(api ports.APIPort, cfg config.Config) *Adapter {
+	return &Adapter{api: api, config: cfg}
 }
 
 func (a Adapter) Run() {
-	listen, err := net.Listen("tcp", fmt.Sprintf(":%d", a.port))
+	listen, err := net.Listen("tcp", fmt.Sprintf(":%d", a.config.Port))
 	if err != nil {
-		log.Fatalf("failed to listen on port: %d", a.port)
+		log.Fatalf("failed to listen on port: %d", a.config.Port)
 	}
 
 	grpcServer := grpc.NewServer()
@@ -36,7 +37,7 @@ func (a Adapter) Run() {
 	reflection.Register(grpcServer)
 
 	if err := grpcServer.Serve(listen); err != nil {
-		log.Fatalf("failed to serve grpc on port %d", a.port)
+		log.Fatalf("failed to serve grpc on port %d", a.config.Port)
 	}
 }
 

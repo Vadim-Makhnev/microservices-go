@@ -3,16 +3,18 @@ package grpc
 import (
 	"context"
 	"errors"
+	"log"
+	"time"
 
 	"github.com/Vadim-Makhnev/microservices-go/internal/application/core/domain"
 	userpb "github.com/Vadim-Makhnev/microservices-proto/golang/user"
+	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-func (a *Adapter) InsertUser(ctx context.Context, req *userpb.InsertUserRequest) (*emptypb.Empty, error) {
+func (a *Adapter) Register(ctx context.Context, req *userpb.RegisterUserRequest) (*userpb.LoginUserResponse, error) {
 
 	user := &domain.User{
 		Name:     req.Name,
@@ -52,5 +54,18 @@ func (a *Adapter) InsertUser(ctx context.Context, req *userpb.InsertUserRequest)
 		}
 	}
 
-	return &emptypb.Empty{}, nil
+	log.Printf("User saved: ID=%d, Email=%s", user.ID, user.Email)
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"sub": user.ID,
+		"exp": time.Now().Add(a.config.JWT.Expiry).Unix(),
+	})
+
+	tokenString, err := token.SignedString([]byte(a.config.JWT.Secret))
+	if err != nil {
+		log.Println("JWT_SECRET is empty")
+		return nil, status.Error(codes.Internal, "internal server error")
+	}
+
+	return &userpb.LoginUserResponse{AccessToken: tokenString}, nil
 }

@@ -16,7 +16,7 @@ type Adapter struct {
 
 func (a *Adapter) Save(ctx context.Context, user *domain.User) error {
 	query := `
-		INSERT INTO users (name, email, password)
+		INSERT INTO users (name, email, password_hash)
 		VALUES ($1, $2, $3)
 		RETURNING id, created_at`
 

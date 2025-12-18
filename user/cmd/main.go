@@ -4,34 +4,38 @@ import (
 	"flag"
 	"log"
 	"os"
+	"time"
 
+	"github.com/Vadim-Makhnev/microservices-go/config"
 	"github.com/Vadim-Makhnev/microservices-go/internal/adapters/db"
 	"github.com/Vadim-Makhnev/microservices-go/internal/adapters/grpc"
 	"github.com/Vadim-Makhnev/microservices-go/internal/application/core/api"
 )
 
-type config struct {
-	port int
-	db   struct {
-		dsn string
-	}
-}
-
 func main() {
-	var cfg config
+	var cfg config.Config
 
-	flag.StringVar(&cfg.db.dsn, "db-dsn", os.Getenv("USER_DB_DSN"), "PostgreSQL DSN")
-	flag.IntVar(&cfg.port, "port", 4000, "gRPC server port")
+	flag.StringVar(&cfg.DB.DSN, "db-dsn", "", "PostgreSQL DSN")
+	flag.StringVar(&cfg.JWT.Secret, "jwt-secret", "", "JWT Secret Key")
+	flag.DurationVar(&cfg.JWT.Expiry, "jwt-expiry", 30*time.Minute, "JWT Expiry Duration")
+	flag.IntVar(&cfg.Port, "port", 4000, "gRPC server port")
 
 	flag.Parse()
 
-	db, err := db.NewAdapter(cfg.db.dsn)
+	if cfg.DB.DSN == "" {
+		cfg.DB.DSN = os.Getenv("USER_DB_DSN")
+	}
+	if cfg.JWT.Secret == "" {
+		cfg.JWT.Secret = os.Getenv("JWT_SECRET")
+	}
+
+	db, err := db.NewAdapter(cfg.DB.DSN)
 	if err != nil {
 		log.Fatalf("Failed to connect to database. Error: %v", err)
 	}
 
 	api := api.NewApplication(db)
-	app := grpc.NewAdapter(api, 4000)
+	app := grpc.NewAdapter(api, cfg)
 
 	app.Run()
 }
